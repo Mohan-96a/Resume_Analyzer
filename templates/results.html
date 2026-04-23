@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block title %}Analysis Results - Resume Analyzer{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="display-6 fw-bold mb-0">
+                <i class="fas fa-list-ol me-3 text-primary"></i>
+                Ranked Candidate List
+            </h1>
+            <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Screen Another Batch
+            </a>
+        </div>
+
+        <div class="card shadow-lg mb-4">
+            <div class="card-body py-4">
+                <div class="row g-3 text-center">
+                    <div class="col-md-4">
+                        <div class="border rounded p-3">
+                            <h3 class="text-primary mb-1">{{ results.candidate_count }}</h3>
+                            <small class="text-muted">Candidates Processed</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="border rounded p-3">
+                            <h3 class="text-success mb-1">{{ results.top_candidate.final_score }}</h3>
+                            <small class="text-muted">Top Final Score</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="border rounded p-3">
+                            <h3 class="text-info mb-1">{{ results.top_candidate.semantic_score }}%</h3>
+                            <small class="text-muted">Top Semantic Similarity</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header">
+                <h4 class="card-title mb-0"><i class="fas fa-ranking-star me-2"></i>Ranking Table</h4>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>Candidate Resume</th>
+                                <th>Final Score</th>
+                                <th>Job Fit Score</th>
+                                <th>Semantic Similarity</th>
+                                <th>Skills</th>
+                                <th>Role</th>
+                                <th>Experience</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for candidate in results.ranked_candidates %}
+                            <tr>
+                                <td>
+                                    <span class="badge bg-{{ 'success' if loop.index == 1 else 'primary' if loop.index <= 3 else 'secondary' }}">
+                                        #{{ loop.index }}
+                                    </span>
+                                </td>
+                                <td class="fw-semibold">{{ candidate.filename }}</td>
+                                <td><span class="fw-bold text-success">{{ candidate.final_score }}</span></td>
+                                <td>{{ candidate.overall_score }}</td>
+                                <td>{{ candidate.semantic_score }}%</td>
+                                <td>{{ candidate.skill_score }}</td>
+                                <td>{{ candidate.role_score }}</td>
+                                <td>{{ candidate.experience_score }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-lg-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h4 class="card-title mb-0"><i class="fas fa-user-check me-2"></i>Top Candidate Insights</h4>
+                    </div>
+                    <div class="card-body">
+                        <p class="mb-2"><strong>Resume:</strong> {{ results.top_candidate.filename }}</p>
+                        <p class="mb-2"><strong>Final Rank Score:</strong> {{ results.top_candidate.final_score }}</p>
+                        <p class="mb-2"><strong>Matched Keywords:</strong></p>
+                        <div class="d-flex flex-wrap gap-1 mb-3">
+                            {% for keyword in results.top_candidate.matched_keywords[:12] %}
+                            <span class="badge bg-success">{{ keyword }}</span>
+                            {% endfor %}
+                        </div>
+
+                        {% if results.top_candidate.suggestions %}
+                        <p class="mb-2"><strong>Improvement Suggestions:</strong></p>
+                        <ul class="small mb-0">
+                            {% for suggestion in results.top_candidate.suggestions[:4] %}
+                            <li>{{ suggestion.suggestion }}</li>
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h4 class="card-title mb-0"><i class="fas fa-brain me-2"></i>NLP Techniques Evidence</h4>
+                    </div>
+                    <div class="card-body">
+                        <p class="mb-2"><strong>NER (Top Entities from Job Description):</strong></p>
+                        <div class="d-flex flex-wrap gap-1 mb-3">
+                            {% for ent in results.jd_entities %}
+                            <span class="badge bg-info">{{ ent.text }} ({{ ent.label }})</span>
+                            {% endfor %}
+                            {% if not results.jd_entities %}
+                            <span class="text-muted small">No entities detected.</span>
+                            {% endif %}
+                        </div>
+
+                        <p class="mb-2"><strong>POS Tag Summary (Job Description):</strong></p>
+                        <div class="d-flex flex-wrap gap-1 mb-3">
+                            {% for tag, count in results.jd_pos_summary.items() %}
+                            <span class="badge bg-secondary">{{ tag }}: {{ count }}</span>
+                            {% endfor %}
+                            {% if not results.jd_pos_summary %}
+                            <span class="text-muted small">POS summary unavailable in fallback mode.</span>
+                            {% endif %}
+                        </div>
+
+                        <p class="mb-0"><strong>Semantic Similarity:</strong> Final ranking includes TF-IDF cosine similarity between each resume and the job description.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header">
+                <h4 class="card-title mb-0"><i class="fas fa-chart-column me-2"></i>Top Candidates Score Chart</h4>
+            </div>
+            <div class="card-body">
+                <canvas id="rankedCandidatesChart" height="110"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const chartLabels = [
+    {% for candidate in results.ranked_candidates[:8] %}
+        '{{ candidate.filename }}'{% if not loop.last %},{% endif %}
+    {% endfor %}
+];
+
+const chartScores = [
+    {% for candidate in results.ranked_candidates[:8] %}
+        {{ candidate.final_score }}{% if not loop.last %},{% endif %}
+    {% endfor %}
+];
+
+const rankedCtx = document.getElementById('rankedCandidatesChart').getContext('2d');
+new Chart(rankedCtx, {
+    type: 'bar',
+    data: {
+        labels: chartLabels,
+        datasets: [{
+            label: 'Final Rank Score',
+            data: chartScores,
+            backgroundColor: 'rgba(13, 110, 253, 0.75)',
+            borderColor: 'rgba(13, 110, 253, 1)',
+            borderWidth: 2
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                max: 100,
+                ticks: {
+                    callback: function(value) {
+                        return value;
+                    }
+                }
+            },
+            x: {
+                ticks: {
+                    autoSkip: false,
+                    maxRotation: 40,
+                    minRotation: 20
+                }
+            }
+        },
+        plugins: {
+            legend: {
+                display: true
+            }
+        }
+    }
+});
+</script>
+{% endblock %}
